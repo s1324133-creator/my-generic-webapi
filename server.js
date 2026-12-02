@@ -1,5 +1,7 @@
 const express = require('express');
 const fs = require('fs');
+const path = require('path');
+const { randomUUID } = require('crypto');
 // API Key などの環境変数は .env.local から読み込む
 require('dotenv').config({ path: '.env.local' });
 
@@ -8,6 +10,159 @@ const PORT = process.env.PORT || 8080;
 
 app.use(express.json());
 app.use(express.static('public'));
+
+// ダジャレ掲示板は、同じサーバーを使う全ユーザーで共有する JSON ファイルに保存する。
+const BOARD_FILE = path.join(__dirname, 'data', 'dajare-board.json');
+fs.mkdirSync(path.dirname(BOARD_FILE), { recursive: true });
+if (!fs.existsSync(BOARD_FILE)) fs.writeFileSync(BOARD_FILE, '[]\n', 'utf8');
+const MAX_BOARD_POSTS = 300;
+
+function readBoard() {
+    try {
+        const posts = JSON.parse(fs.readFileSync(BOARD_FILE, 'utf8'));
+        return Array.isArray(posts) ? posts : [];
+    } catch (error) {
+        console.error('Could not read dajare board:', error);
+        return [];
+    }
+}
+
+function writeBoard(posts) {
+    const temporaryFile = `${BOARD_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(temporaryFile, `${JSON.stringify(posts, null, 2)}\n`, 'utf8');
+    fs.renameSync(temporaryFile, BOARD_FILE);
+}
+
+app.get('/api/dajare-board', (req, res) => {
+    const voterId = typeof req.query.voterId === 'string' ? req.query.voterId : '';
+    const posts = readBoard().slice(-MAX_BOARD_POSTS).reverse();
+    const data = posts.map((post) => serializePost(post, voterId));
+    const ranking = buildBiweeklyRanking(posts);
+    res.json({ data, ranking, rankingPeriodDays: 14 });
+});
+
+app.post('/api/dajare-board', (req, res) => {
+    const { text, wordplay = '', keyword = '', nickname = '' } = req.body || {};
+    if (typeof text !== 'string' || !text.trim() || text.trim().length > 500) {
+        return res.status(400).json({ error: 'ダジャレは1〜500文字で入力してください。' });
+    }
+    if (typeof wordplay !== 'string' || wordplay.length > 500 || typeof keyword !== 'string' || keyword.length > 15) {
+        return res.status(400).json({ error: '投稿内容を確認してください。' });
+    }
+    if (typeof nickname !== 'string' || nickname.trim().length > 20) {
+        return res.status(400).json({ error: 'ニックネームは20文字以内で入力してください。' });
+    }
+
+    const post = {
+        id: randomUUID(),
+        nickname: nickname.trim() || '通りすがり',
+        text: text.trim(),
+        wordplay: wordplay.trim(),
+        keyword: keyword.trim(),
+        createdAt: new Date().toISOString(),
+    };
+
+    try {
+        const posts = [...readBoard(), post].slice(-MAX_BOARD_POSTS);
+        writeBoard(posts);
+        res.status(201).json({ data: post });
+    } catch (error) {
+        console.error('Could not save dajare board post:', error);
+        res.status(500).json({ error: '投稿を保存できませんでした。' });
+    }
+});
+
+app.post('/api/dajare-board/:postId/comments', (req, res) => {
+    const { text, nickname = '' } = req.body || {};
+    if (typeof text !== 'string' || !text.trim() || text.trim().length > 300) {
+        return res.status(400).json({ error: 'コメントは1〜300文字で入力してください。' });
+    }
+    if (typeof nickname !== 'string' || nickname.trim().length > 20) {
+        return res.status(400).json({ error: 'ニックネームは20文字以内で入力してください。' });
+    }
+
+    try {
+        const posts = readBoard();
+        const post = posts.find((entry) => entry.id === req.params.postId);
+        if (!post) return res.status(404).json({ error: '投稿が見つかりません。' });
+        const comments = Array.isArray(post.comments) ? post.comments : [];
+        const comment = {
+            id: randomUUID(),
+            nickname: nickname.trim() || '通りすがり',
+            text: text.trim(),
+            createdAt: new Date().toISOString(),
+        };
+        post.comments = [...comments, comment].slice(-100);
+        writeBoard(posts);
+        res.status(201).json({ data: comment });
+    } catch (error) {
+        console.error('Could not save dajare board comment:', error);
+        res.status(500).json({ error: 'コメントを保存できませんでした。' });
+    }
+});
+
+app.put('/api/dajare-board/:postId/rating', (req, res) => {
+    const { voterId, value } = req.body || {};
+    if (typeof voterId !== 'string' || !/^[\w-]{1,100}$/.test(voterId) || !Number.isInteger(value) || value < 1 || value > 5) {
+        return res.status(400).json({ error: '評価を確認してください。' });
+    }
+
+    try {
+        const posts = readBoard();
+        const post = posts.find((entry) => entry.id === req.params.postId);
+        if (!post) return res.status(404).json({ error: '投稿が見つかりません。' });
+        const ratings = Array.isArray(post.ratings) ? post.ratings : [];
+        const existingRating = ratings.find((rating) => rating.voterId === voterId);
+        if (existingRating) {
+            existingRating.value = value;
+            existingRating.createdAt = new Date().toISOString();
+        } else {
+            ratings.push({ voterId, value, createdAt: new Date().toISOString() });
+        }
+        post.ratings = ratings;
+        writeBoard(posts);
+        res.json({ data: serializePost(post, voterId) });
+    } catch (error) {
+        console.error('Could not save dajare board rating:', error);
+        res.status(500).json({ error: '評価を保存できませんでした。' });
+    }
+});
+
+function serializePost(post, voterId = '') {
+    const { ratings: storedRatings, ...publicPost } = post;
+    const ratings = Array.isArray(storedRatings) ? storedRatings : [];
+    const average = ratings.length
+        ? ratings.reduce((total, rating) => total + rating.value, 0) / ratings.length
+        : 0;
+    return {
+        ...publicPost,
+        comments: Array.isArray(post.comments) ? post.comments : [],
+        ratingAverage: Number(average.toFixed(1)),
+        ratingCount: ratings.length,
+        userRating: ratings.find((rating) => rating.voterId === voterId)?.value || 0,
+    };
+}
+
+function buildBiweeklyRanking(posts) {
+    const periodStart = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    return posts.map((post) => {
+        const recentRatings = (Array.isArray(post.ratings) ? post.ratings : [])
+            .filter((rating) => new Date(rating.createdAt).getTime() >= periodStart);
+        if (!recentRatings.length) return null;
+        const average = recentRatings.reduce((total, rating) => total + rating.value, 0) / recentRatings.length;
+        return {
+            id: post.id,
+            nickname: post.nickname,
+            text: post.text,
+            keyword: post.keyword,
+            createdAt: post.createdAt,
+            ratingAverage: Number(average.toFixed(1)),
+            ratingCount: recentRatings.length,
+        };
+    }).filter(Boolean)
+        .sort((a, b) => b.ratingAverage - a.ratingAverage || b.ratingCount - a.ratingCount || b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 5);
+}
 
 // ===== 設定 =====
 // 利用するLLMプロバイダを選択します（'openai' または 'gemini'）
@@ -20,11 +175,18 @@ const MODELS = {
 };
 const MODEL = MODELS[PROVIDER];
 
-let promptTemplate;
+// アプリごとに専用プロンプトを使う。quiz は従来の画面との互換用。
+const PROMPT_FILES = {
+    quiz: 'quiz-prompt.md',
+    dajare: 'prompt.md',
+};
+const promptTemplates = {};
 try {
-    promptTemplate = fs.readFileSync('prompt.md', 'utf8');
+    for (const [appName, fileName] of Object.entries(PROMPT_FILES)) {
+        promptTemplates[appName] = fs.readFileSync(fileName, 'utf8');
+    }
 } catch (error) {
-    console.error('Error reading prompt.md:', error);
+    console.error('Error reading prompt template:', error);
     process.exit(1);
 }
 
@@ -45,20 +207,35 @@ app.post('/api/', async (req, res) => {
     try {
         // title と、変数置換に使うその他のキーを受け取る
         // （prompt.md がプロンプトを定義するので、リクエストでの上書きは許可しない）
-        const { title = 'Generated Content', ...variables } = req.body;
+        const { title = 'Generated Content', app = 'quiz', ...variables } = req.body;
 
-        // count が指定されている場合は 1〜MAX_COUNT の範囲に収める
+        if (!Object.prototype.hasOwnProperty.call(promptTemplates, app)) {
+            return res.status(400).json({ error: 'Unknown app.' });
+        }
+
+        // ダジャレ生成は入力と生成数を制限し、過剰なリクエストを防ぐ
+        if (app === 'dajare') {
+            if (typeof variables.keyword !== 'string' || !variables.keyword.trim() || variables.keyword.trim().length > 15) {
+                return res.status(400).json({ error: 'キーワードは1〜15文字で入力してください。' });
+            }
+            variables.keyword = variables.keyword.trim();
+            if (variables.count === undefined) variables.count = 3;
+        }
+
+        // count が指定されている場合は許可範囲内に収める
         if (variables.count !== undefined) {
             const count = Number(variables.count);
-            if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) {
+            const maxCount = app === 'dajare' ? 5 : MAX_COUNT;
+            if (!Number.isInteger(count) || count < 1 || count > maxCount) {
                 return res.status(400).json({
-                    error: `count must be an integer between 1 and ${MAX_COUNT}`,
+                    error: `count must be an integer between 1 and ${maxCount}`,
                 });
             }
+            variables.count = count;
         }
 
         // prompt.md のテンプレート変数 ${key} をリクエストの値で置換する
-        const finalPrompt = fillTemplate(promptTemplate, variables);
+        const finalPrompt = fillTemplate(promptTemplates[app], variables);
 
         let result;
         if (PROVIDER === 'openai') {
@@ -157,7 +334,7 @@ async function callGemini(prompt) {
     return extractArray(responseText);
 }
 
-// LLM が返した JSON 文字列をパースし、最初に見つかった配列を取り出す
+// LLM が返した JSON 文字列を JSON.parse() で処理し、data 配列を取り出す
 function extractArray(responseText) {
     let parsedData;
     try {
@@ -166,11 +343,10 @@ function extractArray(responseText) {
         throw new Error('Failed to parse LLM response: ' + parseError.message);
     }
 
-    const arrayData = Object.values(parsedData).find(Array.isArray);
-    if (!arrayData) {
-        throw new Error('No array found in the LLM response object.');
+    if (!parsedData || !Array.isArray(parsedData.data)) {
+        throw new Error('The LLM response must contain a data array.');
     }
-    return arrayData;
+    return parsedData.data;
 }
 
 app.listen(PORT, () => {

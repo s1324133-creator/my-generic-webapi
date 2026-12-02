@@ -1,254 +1,64 @@
-# Generic Web API for LLM Integration
+# ことばの工房
 
-A flexible Node.js web API that allows you to create LLM-powered applications by simply editing a Markdown prompt file. No code changes required for different use cases.
+OpenAI APIで生成したJSONを使うWebアプリです。トップページからダジャレジェネレーターとITパスポートクイズを開けます。
 
-## Features
+## ダジャレジェネレーター
 
-- 🎯 **Generic Design**: One API endpoint for any LLM application
-- 📝 **Markdown Prompts**: Define your application logic in `prompt.md`
-- 🔄 **Variable Substitution**: Automatic replacement of `${variable}` placeholders
-- 🤖 **Multi-Provider**: Supports OpenAI and Google Gemini
-- ⚡ **No Code Changes**: Switch between applications by editing `prompt.md`
+キーワードと生成数を指定すると、キーワードを含むダジャレ文と、言葉の掛け方の説明を生成して表示します。生成したダジャレは、ボタンから共有掲示板へ投稿できます。掲示板では投稿へのコメントと1〜5つ星の評価ができ、評価はブラウザーごとに保存されます。投稿の本文・説明・キーワード・名前・コメントを検索でき、お気に入りに保存した投稿だけを表示することもできます。お気に入りはブラウザー内に保存されます。隔週ランキングには直近14日間に受けた評価の平均と件数を集計し、平均評価、評価数の順で上位5件を表示します。掲示板はサーバー上に保存され、同じサーバーにつながるユーザー間で共有されます。
 
-## Quick Start
-
-### 1. Installation
+## 起動方法
 
 ```bash
 npm install
-```
-
-### 2. Environment Setup
-
-Copy `.env.example` to `.env.local` and set your API key:
-
-```bash
-cp .env.example .env.local
-```
-
-Edit `.env.local`:
-```env
-# For OpenAI (default)
-OPENAI_API_KEY=your_openai_api_key_here
-
-# For Gemini (if switching)
-GEMINI_API_KEY=your_gemini_api_key_here
-
-PORT=8080
-```
-
-> `.env.local` holds your real keys and is git-ignored. Do not commit it.
-
-### 3. Configure LLM Provider
-
-Edit the `PROVIDER` constant near the top of `server.js`:
-
-```javascript
-// For OpenAI (default) -> gpt-6-luna
-const PROVIDER = 'openai';
-
-// For Gemini -> gemini-4-hydrogen
-// const PROVIDER = 'gemini';
-```
-
-The model is selected automatically from the `MODELS` map based on `PROVIDER`.
-
-### 4. Start Server
-
-```bash
 npm start
 ```
 
-Visit `http://localhost:8080`
+ブラウザーで `http://localhost:8080` を開きます。OpenAI APIキーは `.env.local` に設定してください。
 
-## How It Works
-
-### Architecture
-
-```
-Client (quiz.html) → POST /api/ → server.js → LLM → Response
-                                     ↓
-                              prompt.md (template)
-```
-
-### Variable Substitution
-
-The API automatically replaces variables in `prompt.md` with request data:
-
-**prompt.md:**
-```markdown
-Create ${count} questions about ${topic}.
-Format: JSON array
-```
-
-**Request:**
-```json
-{
-  "count": 5,
-  "topic": "JavaScript"
-}
-```
-
-**Result:** Variables `${count}` and `${topic}` are replaced with actual values.
-
-### API Endpoint
-
-**POST** `/api/`
-
-**Request Body:**
-```json
-{
-  "title": "My Quiz",
-  "count": 5,
-  "any_variable": "value"
-}
-```
-
-**Response:**
-```json
-{
-  "title": "My Quiz",
-  "data": [...]
-}
-```
-
-## Example Applications
-
-### 1. IT Certification Quiz (Included)
-
-**Files:**
-- `prompt.md` - Defines IT quiz generation logic
-- `public/quiz.html` - Quiz interface
-
-**Usage:** Generate IT certification practice questions
-
-### 2. Translation App (Example)
-
-**prompt.md:**
-```markdown
-# Translation Service
-
-Translate the following text to ${target_language}:
-
-"${text}"
-
-Return only the translated text.
-```
-
-**Request:**
-```json
-{
-  "text": "Hello world",
-  "target_language": "Japanese"
-}
-```
-
-### 3. Code Review App (Example)
-
-**prompt.md:**
-```markdown
-# Code Review Assistant
-
-Review this ${language} code and provide feedback:
-
-```${language}
-${code}
-```
-
-Provide:
-1. Issues found
-2. Suggestions for improvement
-3. Best practices
-```
-
-**Request:**
-```json
-{
-  "language": "Python",
-  "code": "def hello():\n    print('world')"
-}
-```
-
-## File Structure
-
-```
-generic-webapi/
-├── server.js          # Generic API server (no changes needed)
-├── prompt.md          # Application-specific prompt template
-├── package.json       # Dependencies
-├── .env.example       # Environment variables template
-├── public/            # Static files
-│   ├── quiz.html     # IT quiz application
-│   ├── style.css     # Styles
-│   └── quiz.css      # Quiz-specific styles
-└── README.md         # This file
-```
-
-## Creating New Applications
-
-1. **Edit `prompt.md`** - Define your application logic and variables
-2. **Create client HTML** - Build your user interface in `public/`
-3. **Send requests** - Use any variables you defined in `prompt.md`
-
-No server code changes required!
-
-## Environment Variables
-
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `GEMINI_API_KEY` | Google Gemini API key | Yes (if using Gemini) |
-| `OPENAI_API_KEY` | OpenAI API key | Yes (if using OpenAI) |
-| `PORT` | Server port | No (default: 8080) |
-
-## LLM Provider Configuration
-
-### Switch to OpenAI (default)
-
-1. Edit `server.js`:
-```javascript
-const PROVIDER = 'openai';
-```
-
-2. Set OpenAI API key in `.env.local`:
 ```env
-OPENAI_API_KEY=your_key_here
+OPENAI_API_KEY=your_openai_api_key_here
+PORT=8080
 ```
 
-### Switch to Gemini
+## 仕組み
 
-1. Edit `server.js`:
-```javascript
-const PROVIDER = 'gemini';
+- `public/dajare.html` と `public/dajare.css`: ダジャレ生成画面
+- `prompt.md`: ダジャレの生成指示とJSON形式
+- `quiz-prompt.md` と `public/quiz.html`: 既存クイズ用の指示と画面
+- `server.js`: `/api/` のリクエストを受け取り、OpenAI APIに接続。`/api/dajare-board` で共有掲示板、コメント、評価、ランキングを読み書きする
+- `data/dajare-board.json`: 掲示板の投稿データ（最大300件）
+
+画面は `/api/` に `app: "dajare"` とキーワード、生成数を送ります。OpenAIにはJSONオブジェクトを返すよう指定し、サーバー側で `JSON.parse()` を実行して `{ "data": [...] }` の配列を画面に返します。クイズ画面は `app` を省略し、クイズ用プロンプトを使います。
+
+## API
+
+`POST /api/`
+
+```json
+{
+  "app": "dajare",
+  "title": "カレーのダジャレ",
+  "keyword": "カレー",
+  "count": 3
+}
 ```
 
-2. Set Gemini API key in `.env.local`:
-```env
-GEMINI_API_KEY=your_key_here
+応答例:
+
+```json
+{
+  "title": "カレーのダジャレ",
+  "data": [
+    {
+      "text": "カレーを食べたら、彼（かれ）も華麗に元気になった。",
+      "wordplay": "「カレー」と「彼」、「華麗」の音を掛けています。"
+    }
+  ]
+}
 ```
 
-## Development
+ダジャレのキーワードは1〜15文字、生成数は1〜5個です。
 
-### Run with auto-restart:
-```bash
-npm run dev
-```
+掲示板の投稿はサーバーの `data/dajare-board.json` に最大300件保存されます。公開環境では、このファイルを永続ディスク上に置いてください。サーバーのファイルシステムが再起動時に初期化される環境では、掲示板の投稿も消去されます。
 
-### Supported Models
-
-**OpenAI:**
-- `gpt-6-luna` (default)
-
-**Gemini:**
-- `gemini-4-hydrogen` (called with `thinkingLevel: "LOW"`; thinking tokens count toward `maxOutputTokens`)
-
-## License
-
-MIT
-
-## Contributing
-
-1. Fork the repository
-2. Create your feature branch
-3. Commit your changes
-4. Push to the branch
-5. Create a Pull Request
+掲示板APIは `GET /api/dajare-board`、`POST /api/dajare-board`、`POST /api/dajare-board/:postId/comments`、`PUT /api/dajare-board/:postId/rating` を提供します。コメントは投稿ごとに最大100件保存されます。

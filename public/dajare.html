@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffe331">
+    <title>ダジャレ工房</title>
+    <link rel="stylesheet" href="dajare.css">
+</head>
+<body>
+    <main class="page-shell">
+        <header class="topbar">
+            <a class="brand" href="index.html" aria-label="アプリ一覧へ戻る">ことばの工房</a>
+            <span class="topbar-note">AIことば遊び</span>
+        </header>
+
+        <section class="hero" aria-labelledby="pageTitle">
+            <div class="hero-copy">
+                <p class="eyebrow"><span aria-hidden="true">✳</span> ひらめき、ひとつ。</p>
+                <h1 id="pageTitle"><span class="title-first">ダジャレ</span><span class="title-last">工房</span></h1>
+                <p class="intro">キーワードを入れると、AIが言葉をこねてダジャレにします。<br class="desktop-break">思いつきにくい言葉ほど、意外なオチが出るかも。</p>
+            </div>
+            <div class="hero-stamp" aria-hidden="true">
+                <svg viewBox="0 0 100 100" role="presentation" focusable="false">
+                    <circle cx="50" cy="50" r="43" fill="#ffe247" stroke="#171521" stroke-width="5" />
+                    <circle cx="36" cy="40" r="4.5" fill="#171521" />
+                    <circle cx="64" cy="40" r="4.5" fill="#171521" />
+                    <path d="M30 57 Q50 79 70 57" fill="none" stroke="#171521" stroke-width="5" stroke-linecap="round" />
+                </svg>
+            </div>
+        </section>
+
+        <section class="workbench" aria-label="ダジャレの生成">
+            <form id="generatorForm">
+                <label class="field-label" for="keyword">ダジャレにしたいキーワード</label>
+                <div class="input-row">
+                    <input id="keyword" name="keyword" type="text" maxlength="15" placeholder="例：カレー、宇宙、ねこ" autocomplete="off" required>
+                    <button class="generate-button" id="generateButton" type="submit"><span>ダジャレをつくる</span><span aria-hidden="true">↗</span></button>
+                </div>
+                <div class="form-footnote"><span>1〜15文字</span><span id="characterCount">0 / 15</span></div>
+                <fieldset class="count-picker">
+                    <legend>いくつつくる？</legend>
+                    <div class="count-options">
+                        <label><input type="radio" name="count" value="1"><span>1こ</span></label>
+                        <label><input type="radio" name="count" value="3" checked><span>3こ</span></label>
+                        <label><input type="radio" name="count" value="5"><span>5こ</span></label>
+                    </div>
+                </fieldset>
+                <section class="daily-topic" aria-labelledby="dailyTopicHeading">
+                    <div class="daily-topic-copy">
+                        <p class="daily-topic-label" id="dailyTopicHeading">TODAY’S CHALLENGE <span id="dailyTopicDate"></span></p>
+                        <p class="daily-topic-word">今日のお題は <strong id="dailyTopicWord"></strong></p>
+                    </div>
+                    <button class="daily-topic-button" id="useDailyTopic" type="button">このお題でつくる ↗</button>
+                </section>
+                <div class="suggestions" aria-label="キーワードの例">
+                    <span class="suggestion-label">ためしてみる</span>
+                    <button type="button" class="suggestion-chip" data-keyword="カレー">カレー</button>
+                    <button type="button" class="suggestion-chip" data-keyword="ねこ">ねこ</button>
+                    <button type="button" class="suggestion-chip" data-keyword="宇宙">宇宙</button>
+                    <button type="button" class="suggestion-chip" data-keyword="サウナ">サウナ</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="output-section" aria-labelledby="resultsHeading">
+            <div class="output-heading">
+                <div>
+                    <p class="eyebrow">AI GENERATED</p>
+                    <h2 id="resultsHeading">できあがり</h2>
+                    <p class="rating-note">お気に入りを見つけたら、みんなの掲示板にも投稿しよう！</p>
+                </div>
+                <span class="result-count" id="resultCount" hidden></span>
+            </div>
+            <div class="status-panel" id="statusPanel" role="status" aria-live="polite">
+                <span class="status-sparkle" aria-hidden="true">✳</span>
+                <span>キーワードを入れて、ダジャレをつくってみよう。</span>
+            </div>
+            <ol class="result-list" id="resultList"></ol>
+        </section>
+
+        <section class="ranking-section" aria-labelledby="rankingHeading">
+            <div class="ranking-heading">
+                <div>
+                    <p class="eyebrow">14 DAYS RANKING</p>
+                    <h2 id="rankingHeading">隔週ランキング</h2>
+                    <p class="board-intro">直近14日間の星評価を集計。平均評価、同点なら評価数で順位が決まります。</p>
+                </div>
+                <span class="ranking-badge" aria-hidden="true">🏆</span>
+            </div>
+            <p class="ranking-status" id="rankingStatus" aria-live="polite">ランキングを読み込み中…</p>
+            <ol class="ranking-list" id="rankingList" aria-label="直近14日間の人気投稿"></ol>
+        </section>
+
+        <section class="board-section" aria-labelledby="boardHeading">
+            <div class="board-heading">
+                <div>
+                    <p class="eyebrow">みんなのネタ帳</p>
+                    <h2 id="boardHeading">ダジャレ大集合！</h2>
+                    <p class="board-intro">ここに投稿すると、同じサイトを見ているみんなにも届くよ。</p>
+                </div>
+                <button class="refresh-button" id="refreshBoard" type="button" aria-label="掲示板を更新">↻ 更新</button>
+            </div>
+            <div class="board-tools">
+                <label for="nickname">投稿する名前</label>
+                <input id="nickname" type="text" maxlength="20" placeholder="通りすがり" autocomplete="nickname">
+                <span class="board-hint">空欄なら「通りすがり」</span>
+            </div>
+            <div class="board-search-tools">
+                <label class="visually-hidden" for="boardSearch">投稿を検索</label>
+                <input id="boardSearch" type="search" placeholder="投稿・キーワード・名前を検索" autocomplete="off">
+                <button class="favorite-filter" id="favoriteFilter" type="button" aria-pressed="false">☆ お気に入りだけ</button>
+            </div>
+            <section class="audience-meter" id="audienceMeter" data-mood="waiting" aria-label="掲示板の会場の空気">
+                <div class="audience-meter-copy">
+                    <span class="audience-meter-label">会場の空気</span>
+                    <strong class="audience-mood" id="audienceMood">開演前</strong>
+                    <span class="audience-meter-summary" id="audienceMeterSummary">みんなの星評価を待っています。</span>
+                </div>
+                <div class="audience-meter-visual">
+                    <div class="mood-gauge" id="moodGauge" role="meter" aria-label="平均星評価" aria-valuemin="1" aria-valuemax="5" aria-valuenow="3" aria-valuetext="評価待ち">
+                        <span class="mood-gauge-fill"></span>
+                        <span class="mood-gauge-marker"></span>
+                    </div>
+                    <div class="mood-gauge-captions" aria-hidden="true"><span>しーん</span><span>じわる</span><span>爆笑</span></div>
+                </div>
+                <span class="audience-effect" id="audienceEffect" aria-hidden="true"></span>
+            </section>
+            <p class="board-status" id="boardStatus" role="status" aria-live="polite">掲示板を読み込み中…</p>
+            <ol class="board-list" id="boardList" aria-label="みんなのダジャレ"></ol>
+        </section>
+
+        <footer class="page-footer">すべっても、みんなで笑えば大成功！</footer>
+    </main>
+
+    <script>
+        const form = document.getElementById('generatorForm');
+        const keywordInput = document.getElementById('keyword');
+        const generateButton = document.getElementById('generateButton');
+        const statusPanel = document.getElementById('statusPanel');
+        const resultList = document.getElementById('resultList');
+        const resultCount = document.getElementById('resultCount');
+        const boardList = document.getElementById('boardList');
+        const boardStatus = document.getElementById('boardStatus');
+        const rankingList = document.getElementById('rankingList');
+        const rankingStatus = document.getElementById('rankingStatus');
+        const nicknameInput = document.getElementById('nickname');
+        const boardSearch = document.getElementById('boardSearch');
+        const favoriteFilter = document.getElementById('favoriteFilter');
+        const audienceMeter = document.getElementById('audienceMeter');
+        const audienceMood = document.getElementById('audienceMood');
+        const audienceMeterSummary = document.getElementById('audienceMeterSummary');
+        const audienceEffect = document.getElementById('audienceEffect');
+        const moodGauge = document.getElementById('moodGauge');
+        const dailyTopicWord = document.getElementById('dailyTopicWord');
+        const feedbackMemory = new Map();
+        const voterId = getOrCreateVoterId();
+        const favorites = getSavedFavorites();
+        let currentBoardPosts = [];
+        let favoritesOnly = false;
+
+        const dailyTopics = [
+            '冷蔵庫', '月曜日', 'ラーメン', '雨', '靴下', '宇宙人', 'おにぎり', '筋トレ',
+            '電車', 'プリン', '忍者', 'カメラ', '図書館', '風邪', '温泉', 'たこ焼き',
+            '掃除機', '花火', 'パンダ', '迷子'
+        ];
+        const utcDay = Math.floor(Date.now() / 86400000);
+        const todaysTopic = dailyTopics[((utcDay % dailyTopics.length) + dailyTopics.length) % dailyTopics.length];
+        dailyTopicWord.textContent = `「${todaysTopic}」`;
+        document.getElementById('dailyTopicDate').textContent = new Intl.DateTimeFormat('ja-JP', {
+            timeZone: 'UTC', month: 'numeric', day: 'numeric'
+        }).format(new Date());
+        document.getElementById('useDailyTopic').addEventListener('click', () => {
+            if (generateButton.disabled) return;
+            keywordInput.value = todaysTopic;
+            keywordInput.dispatchEvent(new Event('input'));
+            form.requestSubmit();
+        });
+
+        try {
+            nicknameInput.value = localStorage.getItem('dajare-board-nickname') || '';
+        } catch { /* localStorage が無効でも掲示板は使える */ }
+        nicknameInput.addEventListener('input', () => {
+            try { localStorage.setItem('dajare-board-nickname', nicknameInput.value); } catch { /* optional */ }
+        });
+        document.getElementById('refreshBoard').addEventListener('click', loadBoard);
+        boardSearch.addEventListener('input', () => renderBoard(currentBoardPosts));
+        favoriteFilter.addEventListener('click', () => {
+            favoritesOnly = !favoritesOnly;
+            favoriteFilter.setAttribute('aria-pressed', String(favoritesOnly));
+            favoriteFilter.textContent = favoritesOnly ? '★ お気に入りを表示中' : '☆ お気に入りだけ';
+            renderBoard(currentBoardPosts);
+        });
+        loadBoard();
+        window.setInterval(loadBoard, 15000);
+
+        keywordInput.addEventListener('input', () => {
+            document.getElementById('characterCount').textContent = `${keywordInput.value.length} / 15`;
+        });
+
+        document.querySelectorAll('.suggestion-chip').forEach((chip) => {
+            chip.addEventListener('click', () => {
+                keywordInput.value = chip.dataset.keyword;
+                keywordInput.dispatchEvent(new Event('input'));
+                keywordInput.focus();
+            });
+        });
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const keyword = keywordInput.value.trim();
+            if (!keyword) {
+                keywordInput.focus();
+                return;
+            }
+
+            const count = Number(new FormData(form).get('count'));
+            setLoading(true);
+            resultList.replaceChildren();
+            resultCount.hidden = true;
+            setStatus('考え中…キーワードから言葉をひねっています。', 'loading');
+
+            try {
+                const response = await fetch('/api/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        app: 'dajare',
+                        title: `${keyword}のダジャレ`,
+                        keyword,
+                        count
+                    })
+                });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.error || '生成に失敗しました。');
+
+                const jokes = payload.data;
+                if (!Array.isArray(jokes) || jokes.length === 0 || jokes.some((joke) => typeof joke.text !== 'string' || typeof joke.wordplay !== 'string')) {
+                    throw new Error('生成データの形式が正しくありません。もう一度お試しください。');
+                }
+
+                renderResults(jokes, keyword);
+                resultCount.textContent = `${jokes.length}こできました`;
+                resultCount.hidden = false;
+                setStatus('できました。お気に入りのオチはある？', 'success');
+            } catch (error) {
+                setStatus(error.message || '通信に失敗しました。少し待ってもう一度お試しください。', 'error');
+            } finally {
+                setLoading(false);
+            }
+        });
+
+        function renderResults(jokes, keyword) {
+            resultList.replaceChildren();
+            jokes.forEach((joke, index) => {
+                const card = document.createElement('li');
+                card.className = 'result-card';
+
+                const number = document.createElement('span');
+                number.className = 'card-number';
+                number.textContent = String(index + 1).padStart(2, '0');
+
+                const content = document.createElement('div');
+                content.className = 'card-content';
+                const pun = document.createElement('p');
+                pun.className = 'pun-text';
+                pun.textContent = joke.text;
+                const explanation = document.createElement('p');
+                explanation.className = 'wordplay-text';
+                explanation.textContent = joke.wordplay;
+                content.append(pun, explanation);
+
+                const actions = document.createElement('div');
+                actions.className = 'card-actions';
+                const copyButton = document.createElement('button');
+                copyButton.type = 'button';
+                copyButton.className = 'copy-button';
+                copyButton.textContent = 'コピー';
+                copyButton.setAttribute('aria-label', `${joke.text}をコピー`);
+                copyButton.addEventListener('click', async () => {
+                    try {
+                        await navigator.clipboard.writeText(joke.text);
+                        copyButton.textContent = 'コピーしたよ';
+                        window.setTimeout(() => { copyButton.textContent = 'コピー'; }, 1400);
+                    } catch {
+                        copyButton.textContent = 'コピーできませんでした';
+                    }
+                });
+
+                const postButton = document.createElement('button');
+                postButton.type = 'button';
+                postButton.className = 'post-button';
+                postButton.textContent = '📣 掲示板へ投稿';
+                const postStatus = document.createElement('span');
+                postStatus.className = 'post-status';
+                postButton.addEventListener('click', () => publishJoke(joke, keyword, postButton, postStatus));
+
+                const feedback = document.createElement('div');
+                feedback.className = 'feedback';
+                feedback.setAttribute('role', 'group');
+                feedback.setAttribute('aria-label', 'このダジャレの評価');
+                const feedbackStatus = document.createElement('span');
+                feedbackStatus.className = 'feedback-status';
+                feedbackStatus.setAttribute('aria-live', 'polite');
+                const savedVote = getSavedVote(joke.text);
+                feedbackStatus.textContent = savedVote ? '評価済み' : '';
+
+                const voteButtons = [
+                    { value: 'good', label: '👍 いいね', className: 'good' },
+                    { value: 'bad', label: '👎 いまいち', className: 'bad' }
+                ];
+                voteButtons.forEach(({ value, label, className }) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = `feedback-button ${className}`;
+                    button.textContent = label;
+                    button.setAttribute('aria-pressed', String(savedVote === value));
+                    button.addEventListener('click', () => {
+                        const nextVote = getSavedVote(joke.text) === value ? '' : value;
+                        const persisted = saveVote(joke.text, nextVote);
+                        voteButtons.forEach((choice) => {
+                            const choiceButton = feedback.querySelector(`.${choice.className}`);
+                            choiceButton.setAttribute('aria-pressed', String(nextVote === choice.value));
+                        });
+                        feedbackStatus.textContent = nextVote
+                            ? (persisted ? '評価を保存しました' : '評価しました')
+                            : '評価を取り消しました';
+                    });
+                    feedback.appendChild(button);
+                });
+
+                actions.append(copyButton, postButton, postStatus, feedback, feedbackStatus);
+                card.append(number, content, actions);
+                resultList.appendChild(card);
+            });
+        }
+
+        async function publishJoke(joke, keyword, button, status) {
+            button.disabled = true;
+            button.textContent = '投稿中…';
+            status.textContent = '';
+            try {
+                const response = await fetch('/api/dajare-board', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        nickname: nicknameInput.value.trim(),
+                        text: joke.text,
+                        wordplay: joke.wordplay,
+                        keyword
+                    })
+                });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.error || '投稿できませんでした。');
+                button.textContent = '投稿できた！';
+                status.textContent = 'みんなの掲示板に載りました';
+                await loadBoard();
+            } catch (error) {
+                button.textContent = '📣 掲示板へ投稿';
+                status.textContent = error.message || '投稿できませんでした';
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function loadBoard(forceRender = false) {
+            try {
+                const response = await fetch(`/api/dajare-board?voterId=${encodeURIComponent(voterId)}`, { cache: 'no-store' });
+                const payload = await response.json();
+                if (!response.ok || !Array.isArray(payload.data)) throw new Error('掲示板を読み込めませんでした。');
+                if (forceRender || !boardList.contains(document.activeElement)) renderBoard(payload.data);
+                renderRanking(payload.ranking || []);
+            } catch (error) {
+                boardStatus.textContent = error.message || '掲示板を読み込めませんでした。';
+                rankingStatus.textContent = 'ランキングを読み込めませんでした。';
+            }
+        }
+
+        function renderBoard(posts) {
+            currentBoardPosts = posts;
+            boardList.replaceChildren();
+            updateAudienceMeter(posts);
+            const query = boardSearch.value.trim().toLocaleLowerCase('ja');
+            const visiblePosts = posts.filter((post) => {
+                if (favoritesOnly && !favorites.has(post.id)) return false;
+                if (!query) return true;
+                const searchable = [
+                    post.text,
+                    post.wordplay,
+                    post.nickname,
+                    post.keyword,
+                    ...(post.comments || []).flatMap((comment) => [comment.nickname, comment.text]),
+                ].filter(Boolean).join(' ').toLocaleLowerCase('ja');
+                return searchable.includes(query);
+            });
+
+            if (posts.length === 0) {
+                boardStatus.textContent = 'まだ投稿はありません。最初のダジャレを投稿してみよう！';
+                return;
+            }
+            if (visiblePosts.length === 0) {
+                boardStatus.textContent = favoritesOnly && favorites.size === 0
+                    ? 'お気に入りはまだありません。投稿の☆ボタンで保存できます。'
+                    : '条件に合う投稿がありません。検索語や絞り込みを変えてみてください。';
+                return;
+            }
+            boardStatus.textContent = query || favoritesOnly
+                ? `${visiblePosts.length}件を表示（全${posts.length}件）`
+                : `みんなの投稿 ${posts.length}件`;
+
+            visiblePosts.forEach((post) => {
+                const item = document.createElement('li');
+                item.className = 'board-card';
+                const average = Number(post.ratingAverage) || 0;
+                const ratingCount = Number(post.ratingCount) || 0;
+                if (ratingCount >= 3 && average <= 2.3) item.classList.add('is-silence');
+                const meta = document.createElement('div');
+                meta.className = 'board-meta';
+                const author = document.createElement('span');
+                author.className = 'board-author';
+                author.textContent = `👤 ${post.nickname || '通りすがり'}`;
+                const date = document.createElement('time');
+                date.dateTime = post.createdAt || '';
+                date.textContent = formatBoardDate(post.createdAt);
+                const favorite = document.createElement('button');
+                favorite.type = 'button';
+                favorite.className = 'board-favorite';
+                favorite.textContent = favorites.has(post.id) ? '★ 保存済み' : '☆ お気に入り';
+                favorite.setAttribute('aria-pressed', String(favorites.has(post.id)));
+                favorite.setAttribute('aria-label', favorites.has(post.id) ? 'お気に入りから削除' : 'お気に入りに保存');
+                favorite.addEventListener('click', () => toggleFavorite(post.id));
+                meta.append(author, date, favorite);
+                const text = document.createElement('p');
+                text.className = 'board-pun';
+                text.textContent = post.text;
+                item.append(meta, text);
+                const award = document.createElement('span');
+                award.className = `board-award${ratingCount >= 3 && average >= 4 ? ' board-award-hit' : ''}`;
+                award.textContent = getPostAward(post);
+                item.appendChild(award);
+                if (ratingCount >= 3 && average <= 2.3) {
+                    const silence = document.createElement('span');
+                    silence.className = 'slip-reaction';
+                    silence.textContent = '客席「……」 しーん…';
+                    item.appendChild(silence);
+                }
+                if (post.wordplay) {
+                    const explanation = document.createElement('p');
+                    explanation.className = 'board-wordplay';
+                    explanation.textContent = post.wordplay;
+                    item.appendChild(explanation);
+                }
+                if (post.keyword) {
+                    const tag = document.createElement('span');
+                    tag.className = 'board-tag';
+                    tag.textContent = `#${post.keyword}`;
+                    item.appendChild(tag);
+                }
+                item.appendChild(createRatingControls(post));
+                item.appendChild(createComments(post));
+                boardList.appendChild(item);
+            });
+        }
+
+        function updateAudienceMeter(posts) {
+            const totals = posts.reduce((summary, post) => {
+                const count = Number(post.ratingCount) || 0;
+                summary.count += count;
+                summary.score += (Number(post.ratingAverage) || 0) * count;
+                return summary;
+            }, { count: 0, score: 0 });
+            const average = totals.count ? totals.score / totals.count : 0;
+            const position = totals.count ? Math.max(0, Math.min(100, ((average - 1) / 4) * 100)) : 50;
+            let mood = 'waiting';
+            let label = '開演前';
+            let summary = 'みんなの星評価を待っています。';
+            let effect = '';
+
+            if (totals.count > 0 && totals.count < 3) {
+                label = 'まだ様子見';
+                summary = `星評価 ${totals.count}票。あと${3 - totals.count}票で会場の空気が見えてくるよ。`;
+            } else if (totals.count >= 3) {
+                if (average >= 4) {
+                    mood = 'laughing';
+                    label = '爆笑の渦！';
+                    summary = `平均★${average.toFixed(1)}、会場がわいています。`;
+                    effect = 'わっはっは！';
+                } else if (average >= 2.7) {
+                    mood = 'warm';
+                    label = 'じわじわ';
+                    summary = `平均★${average.toFixed(1)}、あとから効いてくるかも。`;
+                } else {
+                    mood = 'silence';
+                    label = '静寂……';
+                    summary = `平均★${average.toFixed(1)}。勇気あるネタに拍手！`;
+                    effect = 'しーん…';
+                }
+            }
+
+            audienceMeter.dataset.mood = mood;
+            audienceMood.textContent = label;
+            audienceMeterSummary.textContent = summary;
+            audienceEffect.textContent = effect;
+            moodGauge.style.setProperty('--mood-position', `${position}%`);
+            moodGauge.setAttribute('aria-valuenow', String(totals.count ? average.toFixed(1) : 3));
+            moodGauge.setAttribute('aria-valuetext', totals.count ? `平均星${average.toFixed(1)}、${label}` : '評価待ち');
+        }
+
+        function getPostAward(post) {
+            const count = Number(post.ratingCount) || 0;
+            const average = Number(post.ratingAverage) || 0;
+            if (count === 0) return '🎤 初舞台賞';
+            if (count >= 3 && average >= 4) return '👏 会場わかせた賞';
+            if (count >= 3 && average <= 2.3) return '🛠️ 力技賞';
+            if (/音|同音|読み|響き|語感/.test(post.wordplay || '')) return '🎵 音がそっくり賞';
+            if ([...(post.text || '')].length <= 18) return '⚡ 一言名人賞';
+            return '🧠 考えた人えらい賞';
+        }
+
+        function toggleFavorite(postId) {
+            if (favorites.has(postId)) favorites.delete(postId);
+            else favorites.add(postId);
+            try {
+                localStorage.setItem('dajare-board-favorites', JSON.stringify([...favorites]));
+            } catch { /* 保存不可でもこのページを開いている間は絞り込み可能 */ }
+            renderBoard(currentBoardPosts);
+        }
+
+        function getSavedFavorites() {
+            try {
+                const stored = JSON.parse(localStorage.getItem('dajare-board-favorites') || '[]');
+                return new Set(Array.isArray(stored) ? stored.filter((id) => typeof id === 'string') : []);
+            } catch {
+                return new Set();
+            }
+        }
+
+        function createRatingControls(post) {
+            const section = document.createElement('section');
+            section.className = 'board-rating';
+            section.setAttribute('aria-label', '投稿の星評価');
+            const summary = document.createElement('span');
+            summary.className = 'rating-summary';
+            summary.textContent = post.ratingCount
+                ? `★ ${Number(post.ratingAverage).toFixed(1)} / 5（${post.ratingCount}件）`
+                : 'まだ評価はありません';
+            const choices = document.createElement('div');
+            choices.className = 'star-choices';
+            choices.setAttribute('role', 'group');
+            choices.setAttribute('aria-label', '1〜5つ星で評価');
+            for (let value = 1; value <= 5; value += 1) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'star-button';
+                button.textContent = '★';
+                button.title = `${value}つ星で評価`;
+                button.setAttribute('aria-label', `${value}つ星で評価`);
+                button.setAttribute('aria-pressed', String(post.userRating === value));
+                if (post.userRating && value <= post.userRating) button.classList.add('selected');
+                button.addEventListener('click', () => submitRating(post.id, value, section));
+                choices.appendChild(button);
+            }
+            const status = document.createElement('span');
+            status.className = 'rating-status';
+            status.setAttribute('aria-live', 'polite');
+            status.textContent = post.userRating ? 'あなたの評価を変更できます' : '';
+            section.append(summary, choices, status);
+            return section;
+        }
+
+        function createComments(post) {
+            const section = document.createElement('section');
+            section.className = 'board-comments';
+            const heading = document.createElement('h3');
+            heading.className = 'comments-heading';
+            heading.textContent = `コメント（${post.comments.length}）`;
+            const list = document.createElement('ul');
+            list.className = 'comment-list';
+            post.comments.forEach((comment) => {
+                const entry = document.createElement('li');
+                const author = document.createElement('span');
+                author.className = 'comment-author';
+                author.textContent = comment.nickname || '通りすがり';
+                const body = document.createElement('span');
+                body.className = 'comment-text';
+                body.textContent = comment.text;
+                entry.append(author, body);
+                list.appendChild(entry);
+            });
+            const form = document.createElement('form');
+            form.className = 'comment-form';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.maxLength = 300;
+            input.required = true;
+            input.placeholder = 'ひとことコメント';
+            input.setAttribute('aria-label', 'コメント');
+            const button = document.createElement('button');
+            button.type = 'submit';
+            button.className = 'comment-button';
+            button.textContent = '送る';
+            const status = document.createElement('span');
+            status.className = 'comment-status';
+            status.setAttribute('aria-live', 'polite');
+            form.append(input, button);
+            form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                submitComment(post.id, input, button, status);
+            });
+            section.append(heading, list, form, status);
+            return section;
+        }
+
+        function renderRanking(ranking) {
+            rankingList.replaceChildren();
+            if (!ranking.length) {
+                rankingStatus.textContent = '直近14日間の評価はまだありません。気になる投稿に星をつけてみよう！';
+                return;
+            }
+            rankingStatus.textContent = '直近14日間の評価ランキング TOP 5';
+            ranking.forEach((post, index) => {
+                const item = document.createElement('li');
+                item.className = 'ranking-card';
+                const place = document.createElement('span');
+                place.className = 'ranking-place';
+                place.textContent = String(index + 1).padStart(2, '0');
+                const content = document.createElement('div');
+                content.className = 'ranking-content';
+                const pun = document.createElement('p');
+                pun.className = 'ranking-pun';
+                pun.textContent = post.text;
+                const author = document.createElement('span');
+                author.className = 'ranking-author';
+                author.textContent = `👤 ${post.nickname || '通りすがり'}`;
+                content.append(pun, author);
+                const score = document.createElement('span');
+                score.className = 'ranking-score';
+                score.textContent = `★ ${Number(post.ratingAverage).toFixed(1)}（${post.ratingCount}件）`;
+                item.append(place, content, score);
+                rankingList.appendChild(item);
+            });
+        }
+
+        async function submitComment(postId, input, button, status) {
+            const text = input.value.trim();
+            if (!text) return;
+            button.disabled = true;
+            status.textContent = '送信中…';
+            try {
+                const response = await fetch(`/api/dajare-board/${encodeURIComponent(postId)}/comments`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nickname: nicknameInput.value.trim(), text })
+                });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.error || 'コメントを送信できませんでした。');
+                await loadBoard(true);
+            } catch (error) {
+                status.textContent = error.message || 'コメントを送信できませんでした。';
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function submitRating(postId, value, section) {
+            const status = section.querySelector('.rating-status');
+            status.textContent = '保存中…';
+            try {
+                const response = await fetch(`/api/dajare-board/${encodeURIComponent(postId)}/rating`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ voterId, value })
+                });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.error || '評価を保存できませんでした。');
+                await loadBoard(true);
+            } catch (error) {
+                status.textContent = error.message || '評価を保存できませんでした。';
+            }
+        }
+
+        function getOrCreateVoterId() {
+            try {
+                const key = 'dajare-board-voter-id';
+                let id = localStorage.getItem(key);
+                if (!id) {
+                    id = typeof globalThis.crypto?.randomUUID === 'function'
+                        ? globalThis.crypto.randomUUID()
+                        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+                    localStorage.setItem(key, id);
+                }
+                return id;
+            } catch {
+                return typeof globalThis.crypto?.randomUUID === 'function'
+                    ? globalThis.crypto.randomUUID()
+                    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            }
+        }
+
+        function formatBoardDate(value) {
+            const date = new Date(value);
+            return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('ja-JP', {
+                month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'
+            }).format(date);
+        }
+
+        function getSavedVote(text) {
+            if (feedbackMemory.has(text)) return feedbackMemory.get(text);
+            try {
+                const vote = localStorage.getItem(`dajare-feedback:${text}`);
+                const savedVote = vote === 'good' || vote === 'bad' ? vote : '';
+                feedbackMemory.set(text, savedVote);
+                return savedVote;
+            } catch {
+                return '';
+            }
+        }
+
+        function saveVote(text, vote) {
+            feedbackMemory.set(text, vote);
+            try {
+                const key = `dajare-feedback:${text}`;
+                if (vote) localStorage.setItem(key, vote);
+                else localStorage.removeItem(key);
+                return true;
+            } catch {
+                // ブラウザーで保存できない場合も、画面上の評価操作は受け付ける
+                return false;
+            }
+        }
+
+        function setStatus(message, state = '') {
+            statusPanel.className = `status-panel ${state}`;
+            statusPanel.replaceChildren();
+            if (state === 'loading') {
+                const spinner = document.createElement('span');
+                spinner.className = 'spinner';
+                spinner.setAttribute('aria-hidden', 'true');
+                statusPanel.appendChild(spinner);
+            } else {
+                const sparkle = document.createElement('span');
+                sparkle.className = 'status-sparkle';
+                sparkle.setAttribute('aria-hidden', 'true');
+                sparkle.textContent = state === 'error' ? '!' : '✳';
+                statusPanel.appendChild(sparkle);
+            }
+            const text = document.createElement('span');
+            text.textContent = message;
+            statusPanel.appendChild(text);
+        }
+
+        function setLoading(isLoading) {
+            generateButton.disabled = isLoading;
+            generateButton.querySelector('span:first-child').textContent = isLoading ? '考え中…' : 'ダジャレをつくる';
+            generateButton.querySelector('span:last-child').textContent = isLoading ? '…' : '↗';
+            keywordInput.disabled = isLoading;
+            document.querySelectorAll('.suggestion-chip').forEach((chip) => { chip.disabled = isLoading; });
+        }
+    </script>
+</body>
+</html>

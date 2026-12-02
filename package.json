@@ -18,5 +18,8 @@
     "gemini"
   ],
   "author": "Ko Fujimura",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "codex": "npm:@openai/codex@^0.172.0"
+  }
 }
