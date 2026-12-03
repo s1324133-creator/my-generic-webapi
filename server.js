@@ -11,6 +11,21 @@ const PORT = process.env.PORT || 8080;
 app.use(express.json());
 app.use(express.static('public'));
 
+const VOTER_COOKIE_NAME = 'dajare_voter_id';
+
+function getOrCreateVoterId(req, res) {
+    const cookieHeader = req.headers.cookie || '';
+    const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${VOTER_COOKIE_NAME}=([^;]+)`));
+    const existingId = match?.[1];
+    if (existingId && /^[\w-]{1,100}$/.test(existingId)) return existingId;
+
+    const voterId = randomUUID();
+    const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
+    const secure = isHttps || process.env.NODE_ENV === 'production' ? '; Secure' : '';
+    res.append('Set-Cookie', `${VOTER_COOKIE_NAME}=${voterId}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000${secure}`);
+    return voterId;
+}
+
 // ダジャレ掲示板は、同じサーバーを使う全ユーザーで共有する JSON ファイルに保存する。
 const BOARD_FILE = path.join(__dirname, 'data', 'dajare-board.json');
 fs.mkdirSync(path.dirname(BOARD_FILE), { recursive: true });
@@ -34,7 +49,7 @@ function writeBoard(posts) {
 }
 
 app.get('/api/dajare-board', (req, res) => {
-    const voterId = typeof req.query.voterId === 'string' ? req.query.voterId : '';
+    const voterId = getOrCreateVoterId(req, res);
     const posts = readBoard().slice(-MAX_BOARD_POSTS).reverse();
     const data = posts.map((post) => serializePost(post, voterId));
     const ranking = buildBiweeklyRanking(posts);
@@ -102,12 +117,13 @@ app.post('/api/dajare-board/:postId/comments', (req, res) => {
 });
 
 app.put('/api/dajare-board/:postId/rating', (req, res) => {
-    const { voterId, value } = req.body || {};
-    if (typeof voterId !== 'string' || !/^[\w-]{1,100}$/.test(voterId) || !Number.isInteger(value) || value < 1 || value > 5) {
+    const { value } = req.body || {};
+    if (!Number.isInteger(value) || value < 1 || value > 5) {
         return res.status(400).json({ error: '評価を確認してください。' });
     }
 
     try {
+        const voterId = getOrCreateVoterId(req, res);
         const posts = readBoard();
         const post = posts.find((entry) => entry.id === req.params.postId);
         if (!post) return res.status(404).json({ error: '投稿が見つかりません。' });

@@ -154,7 +154,6 @@
         const moodGauge = document.getElementById('moodGauge');
         const dailyTopicWord = document.getElementById('dailyTopicWord');
         const feedbackMemory = new Map();
-        const voterId = getOrCreateVoterId();
         const favorites = getSavedFavorites();
         let currentBoardPosts = [];
         let favoritesOnly = false;
@@ -365,7 +364,7 @@
 
         async function loadBoard(forceRender = false) {
             try {
-                const response = await fetch(`/api/dajare-board?voterId=${encodeURIComponent(voterId)}`, { cache: 'no-store' });
+                const response = await fetch('/api/dajare-board', { cache: 'no-store' });
                 const payload = await response.json();
                 if (!response.ok || !Array.isArray(payload.data)) throw new Error('掲示板を読み込めませんでした。');
                 if (forceRender || !boardList.contains(document.activeElement)) renderBoard(payload.data);
@@ -669,31 +668,13 @@
                 const response = await fetch(`/api/dajare-board/${encodeURIComponent(postId)}/rating`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ voterId, value })
+                    body: JSON.stringify({ value })
                 });
                 const payload = await response.json();
                 if (!response.ok) throw new Error(payload.error || '評価を保存できませんでした。');
                 await loadBoard(true);
             } catch (error) {
                 status.textContent = error.message || '評価を保存できませんでした。';
-            }
-        }
-
-        function getOrCreateVoterId() {
-            try {
-                const key = 'dajare-board-voter-id';
-                let id = localStorage.getItem(key);
-                if (!id) {
-                    id = typeof globalThis.crypto?.randomUUID === 'function'
-                        ? globalThis.crypto.randomUUID()
-                        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-                    localStorage.setItem(key, id);
-                }
-                return id;
-            } catch {
-                return typeof globalThis.crypto?.randomUUID === 'function'
-                    ? globalThis.crypto.randomUUID()
-                    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
             }
         }
 
